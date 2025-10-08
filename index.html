@@ -1,0 +1,341 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>FoodiePay Pro - Payment System</title>
+<style>
+  :root {
+    --bg: #f4f6fb;
+    --card: #ffffff;
+    --text: #222;
+    --accent: #4A90E2;
+    --shadow: rgba(0,0,0,0.1);
+  }
+
+  body.dark {
+    --bg: #0d1117;
+    --card: #161b22;
+    --text: #e6edf3;
+    --accent: #58a6ff;
+    --shadow: rgba(255,255,255,0.08);
+  }
+
+  * {
+    box-sizing: border-box;
+    transition: background 0.3s, color 0.3s;
+  }
+
+  body {
+    font-family: "Poppins", sans-serif;
+    background: var(--bg);
+    margin: 0;
+    height: 100vh;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+  }
+
+  .container {
+    background: var(--card);
+    width: 400px;
+    border-radius: 20px;
+    box-shadow: 0 5px 20px var(--shadow);
+    padding: 30px;
+    text-align: center;
+    transition: 0.4s ease;
+  }
+
+  h2 {
+    color: var(--text);
+    margin-bottom: 10px;
+  }
+
+  select, input {
+    width: 100%;
+    padding: 10px;
+    margin: 8px 0;
+    border: 1px solid #ccc;
+    border-radius: 8px;
+    font-size: 15px;
+    background: var(--card);
+    color: var(--text);
+  }
+
+  button {
+    width: 100%;
+    background: var(--accent);
+    color: white;
+    padding: 12px;
+    border: none;
+    border-radius: 8px;
+    font-size: 16px;
+    margin-top: 10px;
+    cursor: pointer;
+    transition: background 0.3s ease;
+  }
+
+  button:hover {
+    background: #357ABD;
+  }
+
+  .form-section {
+    animation: fadeIn 0.4s ease;
+  }
+
+  @keyframes fadeIn {
+    from { opacity: 0; transform: translateY(10px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  .loader {
+    border: 4px solid #f3f3f3;
+    border-top: 4px solid var(--accent);
+    border-radius: 50%;
+    width: 40px;
+    height: 40px;
+    animation: spin 0.8s linear infinite;
+    margin: 15px auto;
+    display: none;
+  }
+
+  @keyframes spin {
+    from { transform: rotate(0deg); }
+    to { transform: rotate(360deg); }
+  }
+
+  .success-tick {
+    display: none;
+    margin: 20px auto;
+    width: 60px;
+    height: 60px;
+    border-radius: 50%;
+    background: #4BB543;
+    position: relative;
+  }
+
+  .success-tick::after {
+    content: '';
+    position: absolute;
+    left: 18px;
+    top: 12px;
+    width: 15px;
+    height: 30px;
+    border-right: 4px solid white;
+    border-bottom: 4px solid white;
+    transform: rotate(45deg);
+  }
+
+  .message {
+    text-align: center;
+    color: var(--text);
+    font-weight: 600;
+    margin-top: 15px;
+    min-height: 24px;
+  }
+
+  .icon-container {
+    margin-bottom: 10px;
+  }
+
+  svg {
+    width: 50px;
+    height: 50px;
+    fill: var(--accent);
+  }
+
+  .toggle {
+    position: absolute;
+    top: 20px;
+    right: 20px;
+    background: var(--card);
+    border: 1px solid var(--accent);
+    border-radius: 50%;
+    width: 40px;
+    height: 40px;
+    cursor: pointer;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+  }
+
+  .toggle svg {
+    width: 22px;
+    height: 22px;
+    fill: var(--accent);
+  }
+
+  @media (max-width: 500px) {
+    .container { width: 90%; }
+  }
+</style>
+</head>
+<body>
+
+<button class="toggle" id="toggleTheme" title="Toggle Dark Mode">
+  <svg id="themeIcon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 3a1 1 0 010 2 7 7 0 107 7 1 1 0 012 0 9 9 0 11-9-9z"/></svg>
+</button>
+
+<div class="container">
+  <div class="icon-container" id="iconContainer">
+    <svg id="paymentIcon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
+      <path d="M2 7a2 2 0 012-2h16a2 2 0 012 2v2H2V7zm0 4h20v6a2 2 0 01-2 2H4a2 2 0 01-2-2v-6zm2 3v2h4v-2H4z"/>
+    </svg>
+  </div>
+
+  <h2>FoodiePay Checkout</h2>
+
+  <select id="paymentSelect">
+    <option value="">-- Select Payment Type --</option>
+    <option value="upi">UPI</option>
+    <option value="wallet">Wallet</option>
+    <option value="cod">Cash on Delivery</option>
+    <option value="creditcard">Credit Card</option>
+  </select>
+
+  <div id="paymentForm"></div>
+
+  <div class="loader" id="loader"></div>
+  <div class="success-tick" id="successTick"></div>
+  <div class="message" id="message"></div>
+</div>
+
+<script>
+// ------------------ ABSTRACT FACTORY ------------------
+class Payment {
+  getForm() { throw "Not implemented"; }
+  pay() { throw "Not implemented"; }
+  getIcon() { return defaultIcon; }
+}
+
+class UPIPayment extends Payment {
+  getForm() {
+    return `
+      <input type="text" id="upiId" placeholder="Enter UPI ID" required>
+      <button onclick="processPayment('upi')">Pay via UPI</button>
+    `;
+  }
+  getIcon() { return upiIcon; }
+  pay() {
+    const id = document.getElementById("upiId").value;
+    return id ? `✅ Payment successful via UPI (${id})` : "❌ Please enter UPI ID!";
+  }
+}
+
+class WalletPayment extends Payment {
+  getForm() {
+    return `
+      <input type="text" id="walletId" placeholder="Enter Wallet ID" required>
+      <button onclick="processPayment('wallet')">Pay via Wallet</button>
+    `;
+  }
+  getIcon() { return walletIcon; }
+  pay() {
+    const id = document.getElementById("walletId").value;
+    return id ? `✅ Wallet payment completed (${id})` : "❌ Enter Wallet ID!";
+  }
+}
+
+class CODPayment extends Payment {
+  getForm() {
+    return `
+      <p>Cash on Delivery selected. Pay when your food arrives!</p>
+      <button onclick="processPayment('cod')">Confirm Order</button>
+    `;
+  }
+  getIcon() { return codIcon; }
+  pay() {
+    return `🛵 Order placed successfully! Pay on delivery.`;
+  }
+}
+
+class CreditCardPayment extends Payment {
+  getForm() {
+    return `
+      <input type="text" id="cardNumber" placeholder="Card Number" maxlength="16" required>
+      <input type="text" id="cardName" placeholder="Cardholder Name" required>
+      <input type="text" id="expiry" placeholder="MM/YY" maxlength="5" required>
+      <input type="password" id="cvv" placeholder="CVV" maxlength="3" required>
+      <button onclick="processPayment('creditcard')">Pay via Credit Card</button>
+    `;
+  }
+  getIcon() { return cardIcon; }
+  pay() {
+    const num = document.getElementById("cardNumber").value;
+    return num.length === 16 ? `✅ Credit Card payment successful!` : "❌ Invalid card number!";
+  }
+}
+
+// --------- FACTORY ---------
+class PaymentFactory {
+  static getPayment(type) {
+    switch(type) {
+      case "upi": return new UPIPayment();
+      case "wallet": return new WalletPayment();
+      case "cod": return new CODPayment();
+      case "creditcard": return new CreditCardPayment();
+      default: return null;
+    }
+  }
+}
+
+// --------- ICONS ---------
+const defaultIcon = `<path d="M2 7a2 2 0 012-2h16a2 2 0 012 2v2H2V7zm0 4h20v6a2 2 0 01-2 2H4a2 2 0 01-2-2v-6zm2 3v2h4v-2H4z"/>`;
+const upiIcon = `<path d="M3 12l3-9h4l-3 9h5l3-9h4l-3 9h5v3H3z"/>`;
+const walletIcon = `<path d="M2 6a2 2 0 012-2h16a2 2 0 012 2v12a2 2 0 01-2 2H4a2 2 0 01-2-2V6zm2 0v2h16V6H4zm0 4v8h16v-8H4z"/>`;
+const codIcon = `<path d="M4 4h13l3 6v10a2 2 0 01-2 2H4a2 2 0 01-2-2V6a2 2 0 012-2zm0 2v14h14V10h-5V4H4z"/>`;
+const cardIcon = `<path d="M2 7a2 2 0 012-2h16a2 2 0 012 2v10a2 2 0 01-2 2H4a2 2 0 01-2-2V7zm2 2h16V7H4v2zm0 2v6h16v-6H4z"/>`;
+
+// --------- UI HANDLER ---------
+const paymentSelect = document.getElementById("paymentSelect");
+const paymentForm = document.getElementById("paymentForm");
+const message = document.getElementById("message");
+const loader = document.getElementById("loader");
+const successTick = document.getElementById("successTick");
+const paymentIcon = document.getElementById("paymentIcon");
+
+paymentSelect.addEventListener("change", () => {
+  const type = paymentSelect.value;
+  message.textContent = "";
+  successTick.style.display = "none";
+  if (type) {
+    const payment = PaymentFactory.getPayment(type);
+    paymentForm.innerHTML = `<div class="form-section">${payment.getForm()}</div>`;
+    paymentIcon.innerHTML = payment.getIcon();
+  } else {
+    paymentForm.innerHTML = "";
+    paymentIcon.innerHTML = defaultIcon;
+  }
+});
+
+function processPayment(type) {
+  loader.style.display = "block";
+  message.textContent = "";
+  successTick.style.display = "none";
+
+  setTimeout(() => {
+    loader.style.display = "none";
+    const payment = PaymentFactory.getPayment(type);
+    const result = payment.pay();
+
+    if (result.startsWith("✅") || result.startsWith("🛵")) {
+      successTick.style.display = "block";
+    }
+    message.textContent = result;
+  }, 1500);
+}
+
+// --------- DARK MODE ---------
+const toggleTheme = document.getElementById("toggleTheme");
+const themeIcon = document.getElementById("themeIcon");
+
+toggleTheme.addEventListener("click", () => {
+  document.body.classList.toggle("dark");
+  themeIcon.innerHTML = document.body.classList.contains("dark")
+    ? `<path d="M21.64 13A9 9 0 0111 2.36 9 9 0 1021.64 13z"/>`
+    : `<path d="M12 3a1 1 0 010 2 7 7 0 107 7 1 1 0 012 0 9 9 0 11-9-9z"/>`;
+});
+</script>
+
+</body>
+</html>
